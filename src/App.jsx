@@ -63,7 +63,9 @@ const END_POS = { r: ROWS - 2, c: COLS - 2 };
 
 export default function App() {
   const [muted, setMuted] = useState(false);
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(() => (
+    typeof window === 'undefined' || !window.matchMedia('(max-width: 760px)').matches
+  ));
   const [activeTab, setActiveTab] = useState('home.tsx');
   const [openTabs, setOpenTabs] = useState([
     'home.tsx',
@@ -79,6 +81,27 @@ export default function App() {
   const [mousePos, setMousePos] = useState({ x: -1000, y: -1000 });
   const [imgSrc, setImgSrc] = useState('/profile.png');
   const [avatarError, setAvatarError] = useState(false);
+
+  useEffect(() => {
+    const mobileViewport = window.matchMedia('(max-width: 760px)');
+    const handleViewportChange = (event) => setSidebarOpen(!event.matches);
+    mobileViewport.addEventListener('change', handleViewportChange);
+    return () => mobileViewport.removeEventListener('change', handleViewportChange);
+  }, []);
+
+  useEffect(() => {
+    if (!sidebarOpen || !window.matchMedia('(max-width: 760px)').matches) return undefined;
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') setSidebarOpen(false);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [sidebarOpen]);
+
+  useEffect(() => {
+    const activeEditorTab = document.querySelector('.editor-tabs [data-active="true"]');
+    activeEditorTab?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [activeTab]);
 
   // Track Cursor Position for Background Glow
   useEffect(() => {
@@ -306,6 +329,7 @@ export default function App() {
             onClick={() => setSidebarOpen(!sidebarOpen)}
             aria-label={sidebarOpen ? 'Close Explorer' : 'Open Explorer'}
             aria-expanded={sidebarOpen}
+            aria-controls="portfolio-explorer"
           >
             <Menu className="w-4 h-4" />
           </button>
@@ -346,6 +370,9 @@ export default function App() {
             onClick={() => { playSynthSound('click', muted); setSidebarOpen(!sidebarOpen); }}
             className={`p-2 rounded-md transition ${sidebarOpen ? 'text-white bg-[#151720]' : 'text-slate-500 hover:text-slate-300'}`}
             title="Explorer"
+            aria-label="Toggle Explorer"
+            aria-expanded={sidebarOpen}
+            aria-controls="portfolio-explorer"
           >
             <Folder className="w-4 h-4" />
           </button>
@@ -353,6 +380,8 @@ export default function App() {
             onClick={() => openFile('projects.tsx')}
             className={`p-2 rounded-md transition ${activeTab === 'projects.tsx' ? 'text-white bg-[#151720]' : 'text-slate-500 hover:text-slate-300'}`}
             title="Projects (4 Live Systems)"
+            aria-label="Open Projects"
+            aria-current={activeTab === 'projects.tsx' ? 'page' : undefined}
           >
             <Layers className="w-4 h-4" />
           </button>
@@ -360,6 +389,8 @@ export default function App() {
             onClick={() => openFile('tech_stack.tsx')}
             className={`p-2 rounded-md transition ${activeTab === 'tech_stack.tsx' ? 'text-white bg-[#151720]' : 'text-slate-500 hover:text-slate-300'}`}
             title="Tech Stack"
+            aria-label="Open Tech Stack"
+            aria-current={activeTab === 'tech_stack.tsx' ? 'page' : undefined}
           >
             <Sparkles className="w-4 h-4" />
           </button>
@@ -367,6 +398,8 @@ export default function App() {
             onClick={() => openFile('competitive_programming.json')}
             className={`p-2 rounded-md transition ${activeTab === 'competitive_programming.json' ? 'text-white bg-[#151720]' : 'text-slate-500 hover:text-slate-300'}`}
             title="220+ LeetCode"
+            aria-label="Open Competitive Programming"
+            aria-current={activeTab === 'competitive_programming.json' ? 'page' : undefined}
           >
             <Trophy className="w-4 h-4" />
           </button>
@@ -374,79 +407,110 @@ export default function App() {
             onClick={() => openFile('certifications.json')}
             className={`p-2 rounded-md transition ${activeTab === 'certifications.json' ? 'text-white bg-[#151720]' : 'text-slate-500 hover:text-slate-300'}`}
             title="Certifications"
+            aria-label="Open Certifications"
+            aria-current={activeTab === 'certifications.json' ? 'page' : undefined}
           >
             <BadgeCheck className="w-4 h-4" />
           </button>
         </div>
 
         {/* SIDEBAR EXPLORER */}
+        {sidebarOpen && <button
+          type="button"
+          className="mobile-explorer-backdrop"
+          onClick={() => setSidebarOpen(false)}
+          aria-label="Close Explorer"
+        />}
         {sidebarOpen && (
-          <div className="sidebar-explorer w-56 bg-[#0B0C10] border-r border-[#161820] flex flex-col overflow-hidden text-xs">
+          <aside
+            id="portfolio-explorer"
+            className="sidebar-explorer w-56 bg-[#0B0C10] border-r border-[#161820] flex flex-col overflow-hidden text-xs"
+            aria-label="Portfolio Explorer"
+          >
             <div className="px-3 py-2 text-[10px] font-semibold tracking-wider text-slate-500 flex items-center justify-between border-b border-[#161820]">
               <span>EXPLORER</span>
-              <button onClick={() => setSidebarOpen(false)} className="text-slate-600 hover:text-slate-300">
+              <button
+                type="button"
+                onClick={() => setSidebarOpen(false)}
+                className="explorer-close-button text-slate-600 hover:text-slate-300"
+                aria-label="Close Explorer"
+              >
                 <Minimize2 className="w-3 h-3" />
               </button>
             </div>
 
             <div className="flex-1 overflow-y-auto py-2 px-1 text-[11px] space-y-0.5">
               
-              <div
+              <button
+                type="button"
                 onClick={() => openFile('home.tsx')}
-                className={`flex items-center space-x-2 px-2.5 py-1.5 rounded cursor-pointer transition ${activeTab === 'home.tsx' ? 'bg-[#151720] text-white font-medium' : 'text-slate-400 hover:bg-[#111319] hover:text-slate-200'}`}
+                className={`sidebar-file-button flex items-center space-x-2 px-2.5 py-1.5 rounded cursor-pointer transition ${activeTab === 'home.tsx' ? 'bg-[#151720] text-white font-medium' : 'text-slate-400 hover:bg-[#111319] hover:text-slate-200'}`}
+                aria-current={activeTab === 'home.tsx' ? 'page' : undefined}
               >
                 <BrandIcon name="react" size={14} />
                 <span className="truncate">home.tsx</span>
-              </div>
+              </button>
 
               {/* projects.tsx */}
-              <div 
+              <button
+                type="button"
                 onClick={() => openFile('projects.tsx')}
-                className={`flex items-center space-x-2 px-2.5 py-1.5 rounded cursor-pointer transition ${activeTab === 'projects.tsx' ? 'bg-[#151720] text-white font-medium' : 'text-slate-400 hover:bg-[#111319] hover:text-slate-200'}`}
+                className={`sidebar-file-button flex items-center space-x-2 px-2.5 py-1.5 rounded cursor-pointer transition ${activeTab === 'projects.tsx' ? 'bg-[#151720] text-white font-medium' : 'text-slate-400 hover:bg-[#111319] hover:text-slate-200'}`}
+                aria-current={activeTab === 'projects.tsx' ? 'page' : undefined}
               >
                 <BrandIcon name="react" size={14} />
                 <span className="truncate">projects.tsx</span>
-              </div>
+              </button>
 
-              <div 
+              <button
+                type="button"
                 onClick={() => openFile('tech_stack.tsx')}
-                className={`flex items-center space-x-2 px-2.5 py-1.5 rounded cursor-pointer transition ${activeTab === 'tech_stack.tsx' ? 'bg-[#151720] text-white font-medium' : 'text-slate-400 hover:bg-[#111319] hover:text-slate-200'}`}
+                className={`sidebar-file-button flex items-center space-x-2 px-2.5 py-1.5 rounded cursor-pointer transition ${activeTab === 'tech_stack.tsx' ? 'bg-[#151720] text-white font-medium' : 'text-slate-400 hover:bg-[#111319] hover:text-slate-200'}`}
+                aria-current={activeTab === 'tech_stack.tsx' ? 'page' : undefined}
               >
                 <BrandIcon name="react" size={14} />
                 <span className="truncate">tech_stack.tsx</span>
-              </div>
+              </button>
 
-              <div
+              <button
+                type="button"
                 onClick={() => openFile('competitive_programming.json')}
-                className={`flex items-center space-x-2 px-2.5 py-1.5 rounded cursor-pointer transition ${activeTab === 'competitive_programming.json' ? 'bg-[#151720] text-white font-medium' : 'text-slate-400 hover:bg-[#111319] hover:text-slate-200'}`}
+                className={`sidebar-file-button flex items-center space-x-2 px-2.5 py-1.5 rounded cursor-pointer transition ${activeTab === 'competitive_programming.json' ? 'bg-[#151720] text-white font-medium' : 'text-slate-400 hover:bg-[#111319] hover:text-slate-200'}`}
+                aria-current={activeTab === 'competitive_programming.json' ? 'page' : undefined}
               >
                 <BrandIcon name="json" size={14} />
                 <span className="truncate">competitive_programming.json</span>
-              </div>
+              </button>
 
-              <div 
+              <button
+                type="button"
                 onClick={() => openFile('certifications.json')}
-                className={`flex items-center space-x-2 px-2.5 py-1.5 rounded cursor-pointer transition ${activeTab === 'certifications.json' ? 'bg-[#151720] text-white font-medium' : 'text-slate-400 hover:bg-[#111319] hover:text-slate-200'}`}
+                className={`sidebar-file-button flex items-center space-x-2 px-2.5 py-1.5 rounded cursor-pointer transition ${activeTab === 'certifications.json' ? 'bg-[#151720] text-white font-medium' : 'text-slate-400 hover:bg-[#111319] hover:text-slate-200'}`}
+                aria-current={activeTab === 'certifications.json' ? 'page' : undefined}
               >
                 <BrandIcon name="json" size={14} />
                 <span className="truncate">certifications.json</span>
-              </div>
+              </button>
 
-              <div 
+              <button
+                type="button"
                 onClick={() => openFile('about.html')}
-                className={`flex items-center space-x-2 px-2.5 py-1.5 rounded cursor-pointer transition ${activeTab === 'about.html' ? 'bg-[#151720] text-white font-medium' : 'text-slate-400 hover:bg-[#111319] hover:text-slate-200'}`}
+                className={`sidebar-file-button flex items-center space-x-2 px-2.5 py-1.5 rounded cursor-pointer transition ${activeTab === 'about.html' ? 'bg-[#151720] text-white font-medium' : 'text-slate-400 hover:bg-[#111319] hover:text-slate-200'}`}
+                aria-current={activeTab === 'about.html' ? 'page' : undefined}
               >
                 <BrandIcon name="html" size={14} />
                 <span className="truncate">about.html</span>
-              </div>
+              </button>
 
-              <div
+              <button
+                type="button"
                 onClick={() => openFile('contact.html')}
-                className={`flex items-center space-x-2 px-2.5 py-1.5 rounded cursor-pointer transition ${activeTab === 'contact.html' ? 'bg-[#151720] text-white font-medium' : 'text-slate-400 hover:bg-[#111319] hover:text-slate-200'}`}
+                className={`sidebar-file-button flex items-center space-x-2 px-2.5 py-1.5 rounded cursor-pointer transition ${activeTab === 'contact.html' ? 'bg-[#151720] text-white font-medium' : 'text-slate-400 hover:bg-[#111319] hover:text-slate-200'}`}
+                aria-current={activeTab === 'contact.html' ? 'page' : undefined}
               >
                 <BrandIcon name="html" size={14} />
                 <span className="truncate">contact.html</span>
-              </div>
+              </button>
 
               {/* Profiles Section */}
               <div className="pt-4 px-2.5 py-1 text-[10px] font-semibold text-slate-600 uppercase tracking-wider">
@@ -503,30 +567,40 @@ export default function App() {
                 <ExternalLink className="w-3 h-3 text-slate-600" />
               </a>
             </div>
-          </div>
+          </aside>
         )}
 
         {/* 3. CENTER EDITOR WORKSPACE */}
         <div className="editor-workspace flex-1 flex flex-col bg-[#08090C] overflow-hidden">
           
           {/* TABS HEADER */}
-          <div className="editor-tabs h-9 bg-[#0C0D11] border-b border-[#161820] flex items-center overflow-x-auto scrollbar-none">
+          <div className="editor-tabs h-9 bg-[#0C0D11] border-b border-[#161820] flex items-center overflow-x-auto scrollbar-none" role="group" aria-label="Open files">
             {openTabs.map(tab => {
               const isActive = activeTab === tab;
               return (
                 <div
                   key={tab}
-                  onClick={() => { playSynthSound('click', muted); setActiveTab(tab); }}
-                  className={`h-full px-3.5 flex items-center space-x-2 border-r border-[#161820] cursor-pointer text-[11px] transition ${
+                  data-active={isActive ? 'true' : undefined}
+                  className={`editor-tab h-full px-3.5 flex items-center space-x-2 border-r border-[#161820] text-[11px] transition ${
                     isActive 
                       ? 'bg-[#08090C] text-white border-t-2 border-t-blue-500 font-medium' 
                       : 'bg-[#0C0D11] text-slate-500 hover:bg-[#111218] hover:text-slate-300'
                   }`}
                 >
-                  <span>{tab}</span>
+                  <button
+                    type="button"
+                    className="editor-tab-select"
+                    onClick={() => { playSynthSound('click', muted); setActiveTab(tab); }}
+                    aria-label={`Open ${tab}`}
+                    aria-pressed={isActive}
+                  >
+                    <span>{tab}</span>
+                  </button>
                   <button 
                     onClick={(e) => closeTab(tab, e)}
-                    className="p-0.5 rounded hover:bg-slate-800 text-slate-500 hover:text-slate-300 ml-1"
+                    type="button"
+                    className="editor-tab-close p-0.5 rounded hover:bg-slate-800 text-slate-500 hover:text-slate-300 ml-1"
+                    aria-label={`Close ${tab}`}
                   >
                     <X className="w-3 h-3" />
                   </button>
@@ -1631,21 +1705,21 @@ export default function App() {
       </div>
 
       {/* 4. BOTTOM STATUS BAR */}
-      <footer className="h-6 bg-[#090A0D] border-t border-[#161820] px-4 flex items-center justify-between text-[11px] text-slate-500 font-mono z-30">
-        <div className="flex items-center space-x-3">
+      <footer className="status-bar h-6 bg-[#090A0D] border-t border-[#161820] px-4 flex items-center justify-between text-[11px] text-slate-500 font-mono z-30" aria-label="Portfolio status">
+        <div className="status-left flex items-center space-x-3">
           <div className="flex items-center space-x-1 text-slate-300">
             <GitBranch className="w-3 h-3" />
             <span>main*</span>
           </div>
-          <span className="text-slate-700">|</span>
+          <span className="status-separator text-slate-700">|</span>
           <span>UTF-8</span>
-          <span className="text-slate-700">|</span>
+          <span className="status-separator text-slate-700">|</span>
           <span>TypeScript / React</span>
         </div>
 
-        <div className="flex items-center space-x-3">
+        <div className="status-right flex items-center space-x-3">
           <span className="text-slate-400">Deployed on: <strong className="text-white font-medium">AWS Amplify</strong></span>
-          <span className="text-slate-700">|</span>
+          <span className="status-separator text-slate-700">|</span>
           <span className="text-slate-400">&copy; 2026 Tushar Chaudhary</span>
         </div>
       </footer>
